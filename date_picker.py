@@ -1,5 +1,6 @@
 from __future__ import annotations
 import calendar
+import tkinter as tk
 from datetime import date, timedelta
 from typing import Callable, Optional
 import customtkinter as ctk
@@ -17,7 +18,11 @@ _COLOR_MUTED = ('gray60', 'gray45')
 class DatePickerPopup(ctk.CTkToplevel):
 
     def __init__(self, parent, initial_date: Optional[date] = None, on_date_selected: Optional[Callable[[date], None]] = None, anchor_widget: Optional[ctk.CTkBaseClass] = None) -> None:
+        # Tk has no grab stack: remember who held the grab (e.g. the modal
+        # assignment dialog) so it can be restored when this popup closes.
+        prev_grab = parent.grab_current()
         super().__init__(parent)
+        self._prev_grab = prev_grab
         self._on_select = on_date_selected or (lambda d: None)
         self._today = date.today()
         self._selected: date = initial_date or self._today
@@ -31,6 +36,16 @@ class DatePickerPopup(ctk.CTkToplevel):
         self._build_ui()
         self._populate_grid()
         self._position_window(parent, anchor_widget)
+
+    def destroy(self) -> None:
+        prev_grab = getattr(self, '_prev_grab', None)
+        super().destroy()
+        if prev_grab is not None:
+            try:
+                if prev_grab.winfo_exists():
+                    prev_grab.grab_set()
+            except tk.TclError:
+                pass
 
     def _build_ui(self) -> None:
         self.grid_columnconfigure(0, weight=1)
@@ -126,8 +141,10 @@ class DatePickerPopup(ctk.CTkToplevel):
         self._populate_grid()
 
     def _position_window(self, parent, anchor_widget: Optional[ctk.CTkBaseClass]) -> None:
+        # winfo_req* are real (already DPI-scaled) pixels, while CTkToplevel.geometry()
+        # scales width/height again. Only set the position and let Tk size the window.
         self.update_idletasks()
-        width = max(308, self.winfo_reqwidth())
+        width = self.winfo_reqwidth()
         height = self.winfo_reqheight()
         if anchor_widget is not None:
             anchor_widget.update_idletasks()
@@ -142,12 +159,12 @@ class DatePickerPopup(ctk.CTkToplevel):
                 pos_y = root_y - height - 4
             if pos_x + width > screen_w:
                 pos_x = max(10, screen_w - width - 10)
-            self.geometry(f'{width}x{height}+{pos_x}+{pos_y}')
+            self.geometry(f'+{pos_x}+{pos_y}')
         else:
             parent.update_idletasks()
             px = parent.winfo_rootx() + parent.winfo_width() // 2 - width // 2
             py = parent.winfo_rooty() + parent.winfo_height() // 2 - height // 2
-            self.geometry(f'{width}x{height}+{max(0, px)}+{max(0, py)}')
+            self.geometry(f'+{max(0, px)}+{max(0, py)}')
 
 class DateInput(ctk.CTkFrame):
 

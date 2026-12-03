@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-SETTINGS_PATH = Path('settings.json')
+SETTINGS_PATH = Path(__file__).resolve().parent / 'settings.json'
 LANGUAGES = {'pl': 'Polski', 'en': 'English'}
 DEFAULT_LANGUAGE = 'pl'
 
@@ -138,7 +138,7 @@ def _load_language() -> str:
             lang = json.load(f).get('language')
         if lang in LANGUAGES:
             return lang
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, TypeError):
         pass
     return DEFAULT_LANGUAGE
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 import customtkinter as ctk
 from date_picker import DateInput
@@ -11,6 +11,12 @@ ctk.set_appearance_mode('dark')
 ctk.set_default_color_theme('blue')
 COLOR_DONE = '#2ecc71'
 COLOR_PENDING = '#e74c3c'
+
+
+def default_due_date() -> date:
+    """Default homework deadline: one week from today."""
+    return date.today() + timedelta(weeks=1)
+
 
 class AddStudentDialog(ctk.CTkToplevel):
 
@@ -72,7 +78,7 @@ class AddAssignmentDialog(ctk.CTkToplevel):
         col_due.grid(row=0, column=1, padx=(6, 0), sticky='ew')
         col_due.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(col_due, text=t('due_date'), anchor='w').grid(row=0, column=0, sticky='w')
-        self._due_input = DateInput(col_due, initial_date=date.today())
+        self._due_input = DateInput(col_due, initial_date=default_due_date())
         self._due_input.grid(row=1, column=0, pady=(4, 0), sticky='ew')
         btn_frame = ctk.CTkFrame(self, fg_color='transparent')
         btn_frame.grid(row=5, column=0, padx=20, pady=(10, 16), sticky='ew')
@@ -133,9 +139,9 @@ class EditAssignmentDialog(ctk.CTkToplevel):
         col_due.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(col_due, text=t('due_date'), anchor='w').grid(row=0, column=0, sticky='w')
         try:
-            initial_due = date.fromisoformat(self._assignment['due_date']) if self._assignment.get('due_date') else date.today()
+            initial_due = date.fromisoformat(self._assignment['due_date']) if self._assignment.get('due_date') else default_due_date()
         except (ValueError, TypeError):
-            initial_due = date.today()
+            initial_due = default_due_date()
         self._due_input = DateInput(col_due, initial_date=initial_due)
         self._due_input.grid(row=1, column=0, pady=(4, 0), sticky='ew')
         btn_frame = ctk.CTkFrame(self, fg_color='transparent')
@@ -397,11 +403,13 @@ class StudentDetailPanel(ctk.CTkFrame):
         students = self._dm.get_all_students()
         student = next((s for s in students if s['id'] == self._student_id), None)
         if student:
-            AddAssignmentDialog(self, student['full_name'], self._handle_add_assignment)
+            # Bind the student now: the selection in the sidebar may change while the dialog is open.
+            student_id = student['id']
+            AddAssignmentDialog(self, student['full_name'], lambda *args: self._handle_add_assignment(student_id, *args))
 
-    def _handle_add_assignment(self, title: str, description: str, assigned_date: date, due_date: date) -> bool:
+    def _handle_add_assignment(self, student_id: str, title: str, description: str, assigned_date: date, due_date: date) -> bool:
         try:
-            self._dm.add_assignment(self._student_id, title, description, assigned_date, due_date)
+            self._dm.add_assignment(student_id, title, description, assigned_date, due_date)
             self._on_assignment_changed()
             return True
         except (StudentNotFound, InvalidFieldValue, DatabaseError) as e:

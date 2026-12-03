@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 from i18n import t
-DEFAULT_DB_PATH = Path('homework_data.json')
+DEFAULT_DB_PATH = Path(__file__).resolve().parent / 'homework_data.json'
 STATUS_PENDING = 'Pending'
 STATUS_DONE = 'Done'
 
